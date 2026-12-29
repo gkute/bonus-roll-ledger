@@ -1,0 +1,16 @@
+# Read by the BigWigs packager (https://github.com/BigWigsMods/packager),
+# which builds the zip and uploads it to CurseForge / Wago / GitHub releases.
+package-as: BonusRollLedger
+
+# The changelog shown on CurseForge for each release is CHANGELOG.md.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Files that live in the repository but do not belong in the download.
+ignore:
+  - README.md
+  - .github
+  - .gitignore
+  - tests
+  - assets

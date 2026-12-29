@@ -1,0 +1,44 @@
+## Interface: 120107, 120200
+## Title: Bonus Roll Ledger
+## Notes: Records every bonus roll (Nebulous Voidcore) with its loot specialization, item, boss or Mythic+ dungeon and difficulty, and shows what is still left to roll next to the bonus roll window.
+## Notes-deDE: Führt Buch über deine Bonuswürfe und zeigt, was jede Beutespezialisierung noch erhalten kann.
+## Notes-esES: Lleva un registro de tus tiradas de bonificación y muestra lo que cada especialización de botín aún puede recibir.
+## Notes-esMX: Lleva un registro de tus tiradas de bonificación y muestra lo que cada especialización de botín aún puede recibir.
+## Notes-frFR: Tient le registre de vos jets bonus et indique ce que chaque spécialisation de butin peut encore recevoir.
+## Notes-itIT: Tiene un registro dei tuoi tiri bonus e mostra cosa può ancora ricevere ogni specializzazione bottino.
+## Notes-koKR: 추가 주사위 기록을 남기고, 전리품 획득 전문화별로 아직 받을 수 있는 아이템을 보여줍니다.
+## Notes-ptBR: Mantém um registro das suas rolagens bônus e mostra o que cada especialização de saque ainda pode receber.
+## Notes-ruRU: Ведёт журнал твоих бонусных бросков и показывает, что ещё может получить каждая специализация для добычи.
+## Notes-zhCN: 记录你的额外拾取，并显示每个拾取专精还能获得哪些物品。
+## Notes-zhTW: 記錄你的額外擲骰，並顯示每個拾取專精還能獲得哪些物品。
+## Author: YourNameHere
+## Version: @project-version@
+## SavedVariables: BonusRollLedgerDB
+## IconTexture: Interface\AddOns\BonusRollLedger\Media\Icon
+## Category-enUS: Loot
+## AddonCompartmentFunc: BonusRollLedger_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: BonusRollLedger_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: BonusRollLedger_OnAddonCompartmentLeave
+## X-Curse-Project-ID:
+## X-Wago-ID:
+
+Core.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\frFR.lua
+Locales\itIT.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Journal.lua
+Reward.lua
+Data.lua
+GameCheck.lua
+Detect.lua
+UI\Widgets.lua
+UI\RollPanel.lua
+UI\RollConfirm.lua
+UI\MainWindow.lua
+UI\MinimapButton.lua
