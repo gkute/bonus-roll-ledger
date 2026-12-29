@@ -65,3 +65,7 @@ Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/pack
 2. Add the `CF_API_KEY` secret to the GitHub repository.
 3. Describe the release at the top of `CHANGELOG.md`.
 4. Push a tag such as `v1.0.0`. The packager fills in `@project-version@`, builds the zip and uploads it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

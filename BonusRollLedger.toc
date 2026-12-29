@@ -11,7 +11,8 @@
 ## Notes-ruRU: Ведёт журнал твоих бонусных бросков и показывает, что ещё может получить каждая специализация для добычи.
 ## Notes-zhCN: 记录你的额外拾取，并显示每个拾取专精还能获得哪些物品。
 ## Notes-zhTW: 記錄你的額外擲骰，並顯示每個拾取專精還能獲得哪些物品。
-## Author: YourNameHere
+## Author: Bowtiesphd
+## X-License: MIT
 ## Version: @project-version@
 ## SavedVariables: BonusRollLedgerDB
 ## IconTexture: Interface\AddOns\BonusRollLedger\Media\Icon
@@ -19,7 +20,7 @@
 ## AddonCompartmentFunc: BonusRollLedger_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: BonusRollLedger_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: BonusRollLedger_OnAddonCompartmentLeave
-## X-Curse-Project-ID:
+## X-Curse-Project-ID: 1917447
 ## X-Wago-ID:
 
 Core.lua
