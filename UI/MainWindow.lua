@@ -48,7 +48,8 @@ end
 -- ── The character on show ────────────────────────────────────────────────────
 
 -- Returns the character the window shows, its key, and whether it is the one
--- being played.
+-- being played. It starts as the character being played and stays on whatever
+-- the player picks until the interface is loaded again; the pick is not saved.
 function Window:Char()
     local char = self.charKey and ns.db.chars[self.charKey]
     if not char then
@@ -561,12 +562,12 @@ function Window:BuildCharsPage(page)
         label:SetText(text:upper())
         return label
     end
-    local headName, headRolls = Column(L["Character"]), Column(L["Bonus rolls"], "RIGHT")
+    local headName, headRolls = Column(L["Character"]), Column(L["Rolls available"], "RIGHT")
     local headLast, headSeen = Column(L["Last bonus roll"]), Column(L["Last played"], "RIGHT")
     headName:SetPoint("TOPLEFT", 14, -50)
-    headRolls:SetPoint("TOPLEFT", 250, -50)
-    headRolls:SetWidth(90)
-    headLast:SetPoint("TOPLEFT", 370, -50)
+    headRolls:SetPoint("TOPLEFT", 230, -50)
+    headRolls:SetWidth(140)
+    headLast:SetPoint("TOPLEFT", 400, -50)
     headSeen:SetPoint("TOPRIGHT", -20, -50)
 
     local line = page:CreateTexture(nil, "ARTWORK")
@@ -588,22 +589,39 @@ function Window:BuildCharsPage(page)
 
         row.name = W.Text(row, 12, C.text)
         row.name:SetPoint("LEFT", 13, 0)
-        row.name:SetWidth(230)
+        row.name:SetWidth(215)
         row.rolls = W.Text(row, 12, C.text, "RIGHT")
-        row.rolls:SetPoint("LEFT", 249, 0)
-        row.rolls:SetWidth(90)
+        row.rolls:SetPoint("LEFT", 229, 0)
+        row.rolls:SetWidth(140)
         row.seen = W.Text(row, 11, C.muted, "RIGHT")
         row.seen:SetPoint("RIGHT", -13, 0)
         row.seen:SetWidth(110)
         row.last = W.Text(row, 11, C.muted)
-        row.last:SetPoint("LEFT", 369, 0)
+        row.last:SetPoint("LEFT", 399, 0)
         row.last:SetPoint("RIGHT", row.seen, "LEFT", -10, 0)
 
-        row:SetScript("OnEnter", function(self) self.hover:Show() end)
-        row:SetScript("OnLeave", function(self) self.hover:Hide() end)
+        row:SetScript("OnEnter", function(self)
+            self.hover:Show()
+            local entry = self.entry
+            if not entry then return end
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetText(ns.CharName(entry.char, entry.key, true))
+            local _, coins = ns.RollsAvailable(entry.char)
+            if coins then
+                local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, ns.CURRENCY_FALLBACK)
+                local name = ok and type(info) == "table" and info.name or L["Rolls available"]
+                GameTooltip:AddDoubleLine(name, tostring(coins), 1, 1, 1, 1, 1, 1)
+            else
+                GameTooltip:AddLine(L["Rolls available: not known yet. Log in on this character once."], C.muted[1], C.muted[2], C.muted[3], true)
+            end
+            GameTooltip:AddLine(L["Bonus rolls recorded on this character: %d"]:format(#(entry.char.history or {})), C.muted[1], C.muted[2], C.muted[3])
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function(self) self.hover:Hide(); GameTooltip:Hide() end)
         row:SetScript("OnClick", function(self, mouseButton)
             local entry = self.entry
             if not entry then return end
+            GameTooltip:Hide()
             if mouseButton ~= "RightButton" then
                 Window:SetChar(entry.key)
                 Window:Show("loot")
@@ -639,7 +657,9 @@ function Window:BuildCharsPage(page)
         row.name:SetText(name)
 
         local history = char.history or {}
-        row.rolls:SetText(tostring(#history))
+        local available = ns.RollsAvailable(char)
+        row.rolls:SetText(available and tostring(available) or "-")
+        W.SetTextColor(row.rolls, (available or 0) > 0 and C.text or C.muted)
         local last = history[#history]
         for index = #history - 1, 1, -1 do
             if history[index].t > last.t then last = history[index] end
@@ -941,14 +961,19 @@ for _, message in ipairs({ "POOL_CHANGED", "HISTORY_CHANGED", "CHARS_CHANGED", "
     ns.Listen(message, MarkDirty)
 end
 
--- Follow the loot specialization while the window is closed, so it opens on
--- the one that matters; an open window keeps whatever the player picked.
+-- The window starts on the loot specialization a roll would use and follows it
+-- whenever it really changes in the game, open or closed. A specialization
+-- picked in the window stays until then (or until the interface is loaded
+-- again). Another character's tables are left alone.
+ns.Listen("READY", function() Window.gameSpec = ns.LootSpecID() end)
 ns.Listen("SPEC_CHANGED", function()
-    if not (Window.frame and Window.frame:IsShown()) then
-        if not Window.charKey or Window.charKey == ns.charKey then Window.spec = ns.LootSpecID() end
-    else
-        Window.dirty = true
+    local now = ns.LootSpecID()
+    local changed = now ~= 0 and now ~= Window.gameSpec
+    Window.gameSpec = now
+    if changed and (not Window.charKey or Window.charKey == ns.charKey) then
+        Window.spec = now
     end
+    Window.dirty = true
 end)
 
 -- An entry in the game's own Options > AddOns list that opens the window.

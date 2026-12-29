@@ -127,7 +127,6 @@ L["%d bonus rolls (%d added by hand, marked *)"] = "%d 次額外擲骰（其中 
 L["%d bonus rolls"] = "%d 次額外擲骰"
 L["Click a character to see its loot tables and history. Right-click for more. Characters appear here after they have logged in with the addon."] = "點擊角色可查看其掉落列表和歷史紀錄。右鍵點擊可進行更多操作。角色在啟用本插件的情況下登入過後才會顯示在這裡。"
 L["Character"] = "角色"
-L["Bonus rolls"] = "額外擲骰"
 L["Last bonus roll"] = "上次額外擲骰"
 L["Last played"] = "上次登入"
 L["Show loot tables"] = "查看掉落列表"
@@ -184,3 +183,7 @@ L["Left-click: open the window"] = "左鍵點擊：開啟視窗"
 L["Right-click: open the settings"] = "右鍵點擊：開啟設定"
 L["Drag: move this button"] = "拖曳：移動此按鈕"
 L["/brl minimap - show or hide the minimap button"] = "/brl minimap - 顯示或隱藏小地圖按鈕"
+
+-- Characters tab: how many bonus rolls a character can pay for
+L["Rolls available"] = "可用次數"
+L["Rolls available: not known yet. Log in on this character once."] = "可用次數：尚不清楚。請用該角色登入一次。"

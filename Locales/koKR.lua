@@ -127,7 +127,6 @@ L["%d bonus rolls (%d added by hand, marked *)"] = "추가 주사위 %d회 (직�
 L["%d bonus rolls"] = "추가 주사위 %d회"
 L["Click a character to see its loot tables and history. Right-click for more. Characters appear here after they have logged in with the addon."] = "캐릭터를 클릭하면 전리품 목록과 기록을 볼 수 있습니다. 우클릭하면 추가 메뉴가 열립니다. 애드온을 켠 상태로 접속한 캐릭터가 여기에 표시됩니다."
 L["Character"] = "캐릭터"
-L["Bonus rolls"] = "추가 주사위"
 L["Last bonus roll"] = "마지막 주사위"
 L["Last played"] = "마지막 접속"
 L["Show loot tables"] = "전리품 목록 보기"
@@ -184,3 +183,7 @@ L["Left-click: open the window"] = "클릭: 창 열기"
 L["Right-click: open the settings"] = "우클릭: 설정 열기"
 L["Drag: move this button"] = "끌기: 버튼 이동"
 L["/brl minimap - show or hide the minimap button"] = "/brl minimap - 미니맵 버튼 표시 또는 숨기기"
+
+-- Characters tab: how many bonus rolls a character can pay for
+L["Rolls available"] = "가능한 주사위"
+L["Rolls available: not known yet. Log in on this character once."] = "가능한 주사위: 아직 알 수 없습니다. 이 캐릭터로 한 번 접속하세요."

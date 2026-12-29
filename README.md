@@ -8,9 +8,9 @@ A World of Warcraft (Retail, Midnight) addon that keeps a ledger of your bonus r
 - **Loot panel on the bonus roll window**: lists the items your current loot specialization can still receive from this boss or dungeon. Put it to the left, right, above or below the window. Change your loot specialization (the panel has buttons for it) and the list changes with it.
 - **Loot browser**: every Mythic+ dungeon and raid boss of the season, per difficulty and loot specialization.
 - **Add past rolls**: in the loot browser, click the items you already bonus rolled before installing the addon.
-- **Reward level in tooltips**: hovering an item shows it as the bonus roll would award it, for example Myth 6/6 on a Mythic boss and Myth 9/6 on the last bosses.
+- **Reward level in tooltips**: hovering an item shows it as the bonus roll would award it, for example Myth 6/6 on a Mythic boss, Myth 9/6 on the last bosses and Myth 1/6 for Mythic+ keys of level 10 and above.
 - **History**: every roll of the character, newest first.
-- **All your characters**: each character that logs in gets its own ledger. Pick any of them from the menu in the title bar to see (and edit) its loot tables and history; the Characters tab lists them all.
+- **All your characters**: each character that logs in gets its own ledger. Pick any of them from the menu in the title bar to see (and edit) its loot tables and history; the Characters tab lists them all, with how many bonus rolls each one can pay for right now (read when that character logs in).
 - **Confirmation before a bonus roll** (optional): the Roll button has to be pressed twice. The first press shows what the roll costs, your loot specialization and what is left on the list.
 - **Minimap button**: left-click opens the window, right-click the settings, drag to move it. It can be switched off in the settings or with `/brl minimap`.
 - **Translated** into German, French, Spanish, Italian, Portuguese (Brazil), Russian, Korean and Chinese (Simplified and Traditional).

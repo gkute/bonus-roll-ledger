@@ -127,7 +127,6 @@ L["%d bonus rolls (%d added by hand, marked *)"] = "%d tiri bonus (%d aggiunti a
 L["%d bonus rolls"] = "%d tiri bonus"
 L["Click a character to see its loot tables and history. Right-click for more. Characters appear here after they have logged in with the addon."] = "Clicca su un personaggio per vederne le tabelle bottino e la cronologia. Clic destro per altre opzioni. I personaggi compaiono qui dopo che sono entrati in gioco con l'addon attivo."
 L["Character"] = "Personaggio"
-L["Bonus rolls"] = "Tiri bonus"
 L["Last bonus roll"] = "Ultimo tiro bonus"
 L["Last played"] = "Ultimo accesso"
 L["Show loot tables"] = "Mostra tabelle bottino"
@@ -184,3 +183,7 @@ L["Left-click: open the window"] = "Clic sinistro: apri la finestra"
 L["Right-click: open the settings"] = "Clic destro: apri le impostazioni"
 L["Drag: move this button"] = "Trascina: sposta questo pulsante"
 L["/brl minimap - show or hide the minimap button"] = "/brl minimap - mostra o nasconde il pulsante della minimappa"
+
+-- Characters tab: how many bonus rolls a character can pay for
+L["Rolls available"] = "Tiri disponibili"
+L["Rolls available: not known yet. Log in on this character once."] = "Tiri disponibili: non ancora noto. Accedi una volta con questo personaggio."

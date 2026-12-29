@@ -287,9 +287,15 @@ check("ring: socket", l == "item:3998::::::::90:::96:3:13668:13335:12854", l)
 l, info = R:Tooltip(src(17), item(3001))
 check("LFR: unknown reward, plain tooltip", l == nil and info == nil)
 l, info = R:Tooltip(ns.MakeSource({ kind = "mplus", inst = 1100, level = 12 }), item(4001))
-check("m+ 12: text only", l == nil and info.label == "Myth 1/6" and info.ilvl == 318)
+check("m+ 12: Myth 1/6 link without a tag", l == "item:4001::::::::90:::190:1:12849" and info.label == "Myth 1/6" and info.ilvl == 318, tostring(l))
+l, info = R:Tooltip(ns.MakeSource({ kind = "mplus", inst = 1100, level = 10 }), item(3998))
+check("m+ 10 ring: socket", l == "item:3998::::::::90:::190:2:13668:12849", tostring(l))
+l, info = R:Tooltip(ns.MakeSource({ kind = "mplus", inst = 1100, tier = "H" }), item(4001))
+check("m+ list for +10 and above: Myth 1/6", l == "item:4001::::::::90:::190:1:12849" and info.label == "Myth 1/6", tostring(l))
 l, info = R:Tooltip(ns.MakeSource({ kind = "mplus", inst = 1100, level = 7 }), item(4001))
-check("m+ 7: Hero 4/6", info.label == "Hero 4/6")
+check("m+ 7: no reward level claimed", l == nil and info == nil)
+l, info = R:Tooltip(ns.MakeSource({ kind = "mplus", inst = 1100, tier = "L" }), item(4001))
+check("m+ list for +9 and below: no reward level claimed", l == nil and info == nil)
 l, info = R:Tooltip(src(16), { id = 3001 })
 check("works before the journal link has arrived", l == "item:3001::::::::90:::96:2:13335:12854", tostring(l))
 -- through the UI: hovering a row in the loot browser on Mythic
@@ -337,6 +343,24 @@ T.click(W.tabs.buttons[3]); T.tick(0.3)
 check("characters tab lists both", #W.charList.data == 2)
 local altRow
 for _, r in ipairs(W.charList.rows) do if r:IsShown() and r.entry.key == "Alt-Realm" then altRow = r end end
+local ownRow
+for _, r in ipairs(W.charList.rows) do if r:IsShown() and r.entry.key == ns.charKey then ownRow = r end end
+ns.db.rollCost = nil
+W:RefreshChars()
+check("played character: rolls it can pay for", ns.char.coins == 5 and ownRow.rolls:GetText() == "5", tostring(ns.char.coins) .. " " .. tostring(ownRow.rolls:GetText()))
+check("alt not played yet: unknown", ns.RollsAvailable(alt) == nil and altRow.rolls:GetText() == "-", tostring(altRow.rolls:GetText()))
+T_COINS = 7
+T.fire("CURRENCY_DISPLAY_UPDATE", 3418); T.tick(0.3)
+check("currency change is picked up", ns.char.coins == 7 and ownRow.rolls:GetText() == "7", tostring(ownRow.rolls:GetText()))
+ns.db.rollCost = 2
+check("a dearer roll: fewer rolls", ns.RollsAvailable(ns.char) == 3 and select(2, ns.RollsAvailable(ns.char)) == 7)
+ns.db.rollCost = nil
+alt.coins = 0
+W:RefreshChars()
+check("alt with no currency shows 0", altRow.rolls:GetText() == "0")
+T_COINS = nil
+T.fire("CURRENCY_DISPLAY_UPDATE", 3418); T.tick(0.3)
+T.hover(ownRow)
 T.hover(altRow)
 T.click(altRow, "RightButton")
 menu = ns.W.Menu(altRow, {}, 10) or menu -- same owner: closes it again; reopen to read the rows
@@ -353,6 +377,14 @@ check("window falls back to the played character", select(2, W:Char()) == ns.cha
 check("the played character cannot be removed", ns.Data:RemoveCharacter(ns.charKey) == false)
 T.click(W.charList.rows[1]); T.tick(0.5)
 check("clicking a character opens its loot tables", W.tab == "loot")
+ns.db.chars["Alt-Realm"] = alt
+W:SetChar("Alt-Realm")
+check("an open window keeps the picked character", select(2, W:Char()) == "Alt-Realm")
+W.frame:Hide()
+W:Show(); T.tick(0.3)
+check("closing and reopening keeps the picked character", select(2, W:Char()) == "Alt-Realm" and W.charButton.label:GetText():find("Alt") ~= nil)
+ns.Data:RemoveCharacter("Alt-Realm"); T.tick(0.3)
+check("removing the picked character goes back to the played one", select(2, W:Char()) == ns.charKey)
 
 -- confirmation before a bonus roll
 local RC = ns.RollConfirm
@@ -402,6 +434,35 @@ check("preview roll closes the summary", not RC.box:IsShown() and RC.guards[fake
 SlashCmdList.BONUSROLLLEDGER("test"); T.tick(0.3)
 check("guard leaves with the preview", not RC.guards[fake]:IsShown())
 ns.db.settings.confirmRoll = false
+
+-- the window and the loot specialization
+do
+    local was = GetLootSpecialization()
+    W.frame:Hide(); W:Show("loot"); T.tick(0.3)
+    SetLootSpecialization(250); T.tick(0.3)
+    check("window on the loot spec", W.spec == 250 and select(3, W:Char()))
+    SetLootSpecialization(251); T.tick(0.3)
+    check("open window follows a loot spec change", W.spec == 251 and W.lootRight.specLabel:GetText():find(ns.SpecInfo(251), 1, true) ~= nil, tostring(W.spec))
+    T.click(W.specPicker.buttons[3]); T.tick(0.3)
+    check("a spec picked in the window is shown", W.spec == 252 and GetLootSpecialization() == 251)
+    W.frame:Hide(); W:Show(); T.tick(0.3)
+    check("the pick survives closing the window", W.spec == 252)
+    T.fire("PLAYER_SPECIALIZATION_CHANGED", "player"); T.tick(0.3)
+    check("an event without a real change keeps the pick", W.spec == 252)
+    W.frame:Hide()
+    SetLootSpecialization(250); T.tick(0.3)
+    W:Show(); T.tick(0.3)
+    check("a real change while closed moves the window", W.spec == 250)
+    ns.db.chars["Alt-Realm"] = { name = "Alt", realm = "Realm", classID = 11, classFile = "DRUID", history = {}, pools = {}, cycles = {} }
+    W:SetChar("Alt-Realm"); T.tick(0.3)
+    local altSpec = W.spec
+    SetLootSpecialization(251); T.tick(0.3)
+    check("another character's tables ignore my loot spec", W.spec == altSpec and altSpec ~= 251, tostring(W.spec))
+    W:SetChar(ns.charKey); T.tick(0.3)
+    check("back on my character: my loot spec", W.spec == 251)
+    ns.Data:RemoveCharacter("Alt-Realm")
+    SetLootSpecialization(was); T.tick(0.3)
+end
 
 -- minimap button
 local MB = ns.MinimapButton

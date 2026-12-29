@@ -8,6 +8,8 @@ local _, ns = ...
 --
 --   item : id :::::::: level ::: context : n : [item's own] : tag : rank : [item's own]
 --
+-- (raid rewards have a difficulty tag, Mythic+ rewards have none)
+--
 -- SEASON DATA: everything below is for Midnight Season 2 (patch 12.1.x) and
 -- changes every season. The values were taken from links of real bonus roll
 -- rewards and from the game's item data. This is the one place to update.
@@ -60,28 +62,23 @@ end
 -- Necks and rings drop with an extra socket.
 local SOCKET_SLOTS = { INVTYPE_NECK = true, INVTYPE_FINGER = true }
 
--- Mythic+ rewards match the Great Vault for that key level (text only).
-local KEY = {
-    [2] = { "Hero 1/6", 305 }, [3] = { "Hero 1/6", 305 }, [4] = { "Hero 2/6", 308 },
-    [5] = { "Hero 2/6", 308 }, [6] = { "Hero 3/6", 311 }, [7] = { "Hero 4/6", 315 },
-    [8] = { "Hero 4/6", 315 }, [9] = { "Hero 4/6", 315 }, [10] = { "Myth 1/6", 318 },
-}
+-- Mythic+: a bonus roll on a key of level 10 or higher gives the item at
+-- Myth 1/6, without the "Mythic+" tag that end-of-run loot and Great Vault
+-- items carry. Every real reward seen was this one. Nothing is known about
+-- lower keys (it is not even certain the game offers a roll there), so they
+-- get no reward level instead of a guessed one.
+local KEY_HIGH = { label = "Myth 1/6", ilvl = 318, ctx = "190", rank = "12849" }
 
 -- Returns the reward of a source: { label = "Myth 6/6", ilvl = 334, ... } or
--- nil when it is not known (ctx, tag and rank are absent for Mythic+).
+-- nil when it is not known (Raid Finder, Mythic+ keys below 10).
 function Reward:For(src)
     if not src then return nil end
     if src.kind == "raid" then
         local boss = RAID_BOSS[src.diff] and RAID_BOSS[src.diff][src.enc]
         return boss or RAID[src.diff]
     elseif src.kind == "mplus" then
-        local key
-        if src.level and src.level >= 2 then
-            key = KEY[math.min(src.level, 10)]
-        elseif src.tier == "H" then
-            key = KEY[10]
-        end
-        return key and { label = key[1], ilvl = key[2] } or nil
+        local level = src.level or 0
+        if level >= 10 or (level == 0 and src.tier == "H") then return KEY_HIGH end
     end
     return nil
 end
@@ -120,7 +117,7 @@ function Reward:Link(info, itemID)
     if own and own.pre then
         for _, id in ipairs(own.pre) do bonuses[#bonuses + 1] = id end
     end
-    bonuses[#bonuses + 1] = info.tag
+    if info.tag then bonuses[#bonuses + 1] = info.tag end
     bonuses[#bonuses + 1] = info.rank
     if own and own.post then
         for _, id in ipairs(own.post) do bonuses[#bonuses + 1] = id end

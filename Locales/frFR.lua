@@ -127,7 +127,6 @@ L["%d bonus rolls (%d added by hand, marked *)"] = "%d jets bonus (%d ajoutés �
 L["%d bonus rolls"] = "%d jets bonus"
 L["Click a character to see its loot tables and history. Right-click for more. Characters appear here after they have logged in with the addon."] = "Cliquez sur un personnage pour voir ses tables de butin et son historique. Clic droit pour plus d'options. Les personnages apparaissent ici après s'être connectés avec l'addon."
 L["Character"] = "Personnage"
-L["Bonus rolls"] = "Jets bonus"
 L["Last bonus roll"] = "Dernier jet bonus"
 L["Last played"] = "Dernière connexion"
 L["Show loot tables"] = "Afficher les tables de butin"
@@ -184,3 +183,7 @@ L["Left-click: open the window"] = "Clic gauche : ouvrir la fenêtre"
 L["Right-click: open the settings"] = "Clic droit : ouvrir les options"
 L["Drag: move this button"] = "Glisser : déplacer ce bouton"
 L["/brl minimap - show or hide the minimap button"] = "/brl minimap - afficher ou masquer le bouton de la minicarte"
+
+-- Characters tab: how many bonus rolls a character can pay for
+L["Rolls available"] = "Jets disponibles"
+L["Rolls available: not known yet. Log in on this character once."] = "Jets disponibles : pas encore connu. Connectez-vous une fois avec ce personnage."

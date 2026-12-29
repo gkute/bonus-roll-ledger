@@ -103,7 +103,7 @@ local DRUID = { { 102, "Balance" }, { 103, "Feral" }, { 104, "Guardian" }, { 105
 local function classSpecs(classID) return classID == 11 and DRUID or SPECS end
 RAID_CLASS_COLORS = { DEATHKNIGHT = { r = 0.77, g = 0.12, b = 0.23 }, DRUID = { r = 1, g = 0.49, b = 0.04 } }
 ROLL, CANCEL = "Roll", "Cancel"
-C_CurrencyInfo = { GetCurrencyInfo = function(id) return { name = "Nebulous Voidcore", quantity = 5, iconFileID = 1234 } end }
+C_CurrencyInfo = { GetCurrencyInfo = function(id) return { name = "Nebulous Voidcore", quantity = T_COINS or 5, iconFileID = 1234 } end }
 function GetLocale() return T_LOCALE or "enUS" end
 local lootSpec = 0
 T = { fire = nil }

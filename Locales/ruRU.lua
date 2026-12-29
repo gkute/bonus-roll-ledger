@@ -127,7 +127,6 @@ L["%d bonus rolls (%d added by hand, marked *)"] = "Бонусных броск�
 L["%d bonus rolls"] = "Бонусных бросков: %d"
 L["Click a character to see its loot tables and history. Right-click for more. Characters appear here after they have logged in with the addon."] = "Щёлкни по персонажу, чтобы посмотреть его таблицы добычи и историю. Правая кнопка - другие действия. Персонажи появляются здесь после входа в игру с включённым аддоном."
 L["Character"] = "Персонаж"
-L["Bonus rolls"] = "Бонусные броски"
 L["Last bonus roll"] = "Последний бросок"
 L["Last played"] = "Последний вход"
 L["Show loot tables"] = "Показать таблицы добычи"
@@ -184,3 +183,7 @@ L["Left-click: open the window"] = "ЛКМ: открыть окно"
 L["Right-click: open the settings"] = "ПКМ: открыть настройки"
 L["Drag: move this button"] = "Перетаскивание: переместить кнопку"
 L["/brl minimap - show or hide the minimap button"] = "/brl minimap - показать или скрыть кнопку у мини-карты"
+
+-- Characters tab: how many bonus rolls a character can pay for
+L["Rolls available"] = "Доступно бросков"
+L["Rolls available: not known yet. Log in on this character once."] = "Доступно бросков: пока неизвестно. Войди один раз этим персонажем."

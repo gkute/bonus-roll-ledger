@@ -161,6 +161,38 @@ function ns.Characters()
     return list
 end
 
+-- ── Bonus roll currency ──────────────────────────────────────────────────────
+-- The game only tells an addon about the currency of the character being
+-- played, so the amount is written down for each one as it is seen.
+
+local function ReadCurrency()
+    local char = ns.char
+    if not char or not (C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo) then return end
+    local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, ns.CURRENCY_FALLBACK)
+    local count = ok and type(info) == "table" and info.quantity
+    if not count or ns.IsSecret(count) or type(count) ~= "number" then return end
+    if char.coins ~= count then
+        char.coins = count
+        ns.Fire("CHARS_CHANGED")
+    end
+end
+ns.Listen("READY", ReadCurrency)
+ns.On("CURRENCY_DISPLAY_UPDATE", ReadCurrency)
+
+-- What one bonus roll costs: the last cost a real roll window reported.
+function ns.RollCost()
+    local cost = ns.db and ns.db.rollCost
+    return (type(cost) == "number" and cost > 0) and cost or 1
+end
+
+-- How many bonus rolls a character can pay for, and the currency it holds;
+-- nil when the character has not been played since the addon learned to look.
+function ns.RollsAvailable(char)
+    local coins = char and char.coins
+    if type(coins) ~= "number" then return nil end
+    return math.floor(coins / ns.RollCost()), coins
+end
+
 -- ── Sources ──────────────────────────────────────────────────────────────────
 -- A "source" is one bonus roll loot list: a raid boss on one difficulty, or a
 -- Mythic+ dungeon in one key bracket. src.key identifies its pool in the saved data.

@@ -9,9 +9,9 @@ First release.
 - A loot browser for every dungeon and raid boss of the season, per difficulty and loot specialization. Click items there to add rolls made before the addon was installed.
 - When a loot specialization finishes its list, the list starts over (for every loot specialization, or only that one: your choice in the settings).
 - Compares its record with the list the game shows on the bonus roll window and can correct itself.
-- Item tooltips show the item as the bonus roll awards it: Hero 1/6 on Normal, Myth 1/6 on Heroic, Myth 6/6 on Mythic and item level 344 ("9/6") on the last two Mythic bosses.
+- Item tooltips show the item as the bonus roll awards it: Hero 1/6 on Normal, Myth 1/6 on Heroic, Myth 6/6 on Mythic item level 344 ("9/6") on the last two Mythic bosses, and Myth 1/6 for Mythic+ keys of level 10 and above.
 - Roll history per character.
-- Every character has its own ledger; a menu in the title bar and a Characters tab switch between them.
+- Every character has its own ledger; a menu in the title bar and a Characters tab switch between them. The tab shows how many bonus rolls each character can pay for.
 - Optional confirmation before a bonus roll is used.
 - A minimap button (can be hidden), and its own icon in the addon list under the minimap.
 - Available in English, German, French, Spanish, Italian, Portuguese (Brazil), Russian, Korean, Simplified Chinese and Traditional Chinese.

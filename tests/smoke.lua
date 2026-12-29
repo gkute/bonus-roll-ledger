@@ -7,11 +7,26 @@ local T = loadfile(HARNESS)(ADDON_DIR, FILES)
 local ns = T.ns
 local function link(id) return "|cffa335ee|Hitem:" .. id .. "::::::::80:::::|h[Item " .. id .. "]|h|r" end
 
+-- Saved data from earlier sessions: two other characters, one sorting before
+-- the played one, one after, both played more recently and with rolls.
+BonusRollLedgerDB = { chars = {
+    ["Alt-Realm"] = { name = "Alt", realm = "Realm", classID = 11, classFile = "DRUID", pools = {}, cycles = {}, lastSeen = 1900000000,
+        history = { { t = 1900000000, item = 3001, spec = 104, key = "R:2001:16" } } },
+    ["Zed-Realm"] = { name = "Zed", realm = "Realm", classID = 11, classFile = "DRUID", pools = {}, cycles = {}, lastSeen = 1900000001, history = {} },
+} }
 T.fire("ADDON_LOADED", "BonusRollLedger")
 T.fire("PLAYER_LOGIN")
 SlashCmdList.BONUSROLLLEDGER("")
 T.tick(3)
 local W = ns.Window
+do
+    local _, shown, own = W:Char()
+    assert(own and shown == ns.charKey and ns.charKey == "Tester-Realm", "a fresh load must show the character being played, got " .. tostring(shown))
+    assert(W.charButton.label:GetText():find("Tester"), "the picker must name the character being played: " .. tostring(W.charButton.label:GetText()))
+    local menu = W:CharMenu(W.charButton)
+    assert(menu.rows[2].item.checked and menu.rows[2].item.text:find("Tester"), "the menu must tick the character being played")
+    ns.W.CloseMenu()
+end
 for i = 1, 4 do T.click(W.tabs.buttons[i]); T.tick(0.3) end
 for _, control in ipairs(W.pages.settings.controls) do T.hover(control) end
 T.click(W.tabs.buttons[1]); T.tick(0.5)

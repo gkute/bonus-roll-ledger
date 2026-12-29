@@ -82,6 +82,9 @@ local function NewPrompt(spellID, currencyID, cost, difficultyID, displayItemID,
         cost = tonumber(Plain(cost)),
         src = src,
     }
+    if ns.db and prompt.cost and prompt.cost > 0 and tonumber(Plain(currencyID)) == ns.CURRENCY_FALLBACK then
+        ns.db.rollCost = prompt.cost
+    end
     -- Remember how to ask the game about this list later (loot browser).
     if ns.db and src.kind ~= "other" and src.display ~= 0 then
         ns.db.sources[src.key] = { display = src.display, ctx = src.ctx, level = src.level }
