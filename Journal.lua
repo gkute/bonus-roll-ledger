@@ -32,13 +32,18 @@ function Journal:SetExcluded(itemID, excluded)
     ns.Fire("POOL_CHANGED")
 end
 
--- Bonus rolls give gear (and tier tokens), never mounts, pets or recipes.
+-- Bonus rolls give gear and tier tokens, never mounts, pets or recipes.
+-- Tier tokens are "Miscellaneous - Junk" items. The curio of the last boss,
+-- which turns into any tier slot, is a "Reagent - Context Token" and is not
+-- given by a bonus roll.
+local MISC_CLASS = Enum.ItemClass.Miscellaneous or 15
+local JUNK_SUBCLASS = Enum.ItemMiscellaneousSubclass and Enum.ItemMiscellaneousSubclass.Junk or 0
+
 local function IsCoinItem(itemID)
     local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
     if not classID then return true end
     if classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor then return true end
-    local token = Enum.ItemReagentSubclass and Enum.ItemReagentSubclass.ContextToken
-    return classID == Enum.ItemClass.Reagent and token ~= nil and subClassID == token
+    return classID == MISC_CLASS and subClassID == JUNK_SUBCLASS
 end
 
 local function GuideOpen()
@@ -76,15 +81,63 @@ local function RestoreState(saved)
     end)
 end
 
+-- Whether the guide's selected instance is the one asked for (true when that
+-- cannot be told).
+local function SelectionIs(inst)
+    if not EJ_GetInstanceInfo then return true end
+    local ok, name, _, _, _, _, _, _, _, _, mapID = pcall(EJ_GetInstanceInfo)
+    if not ok or not name then return true end
+    local wantName, _, _, _, _, _, _, _, _, wantMap = EJ_GetInstanceInfo(inst)
+    if not wantName then return true end
+    return name == wantName and mapID == wantMap
+end
+
+-- Selects an instance in the guide. When the selection does not take, the
+-- instance is looked for in the other tiers (a season dungeon from an older
+-- expansion is not in every tier), and the tier that worked is remembered.
+local tierOf = {}
+
+local function SelectInstance(inst)
+    if tierOf[inst] and EJ_SelectTier then EJ_SelectTier(tierOf[inst]) end
+    EJ_SelectInstance(inst)
+    if SelectionIs(inst) then return true end
+    if not (EJ_SelectTier and EJ_GetNumTiers) then return false end
+    for tier = EJ_GetNumTiers(), 1, -1 do
+        EJ_SelectTier(tier)
+        EJ_SelectInstance(inst)
+        if SelectionIs(inst) then
+            tierOf[inst] = tier
+            return true
+        end
+    end
+    return false
+end
+
+-- The instance a journal encounter belongs to (nil when unknown).
+local encounterOwner = {}
+
+local function EncounterOwner(enc)
+    if not enc or enc == 0 or not EJ_GetEncounterInfo then return nil end
+    local owner = encounterOwner[enc]
+    if owner == nil then
+        local _, _, _, _, _, journalInstanceID = EJ_GetEncounterInfo(enc)
+        owner = tonumber(journalInstanceID) or false
+        encounterOwner[enc] = owner
+    end
+    return owner or nil
+end
+
 -- One read of a loot list. Returns items, outOfDate — or nil and a reason.
+-- A list with an item from another instance is thrown away as a whole: the
+-- guide was still showing something else (a raid boss, for a dungeon).
 local function ReadLoot(inst, enc, diff, classID, specID)
     if not EJ_SelectInstance or not C_EncounterJournal then return nil, "noapi" end
     if GuideOpen() then return nil, "guide" end
 
     local saved = SaveState()
-    local items, outOfDate
+    local items, outOfDate, foreign
     local ok, err = pcall(function()
-        EJ_SelectInstance(inst)
+        SelectInstance(inst)
         if diff and EJ_IsValidInstanceDifficulty then
             if EJ_IsValidInstanceDifficulty(diff) then
                 EJ_SetDifficulty(diff)
@@ -99,6 +152,8 @@ local function ReadLoot(inst, enc, diff, classID, specID)
         items = {}
         for index = 1, (EJ_GetNumLoot() or 0) do
             local info = C_EncounterJournal.GetLootInfoByIndex(index)
+            local owner = info and EncounterOwner(info.encounterID)
+            if owner and owner ~= inst then foreign = true end
             if info and info.itemID
                 and (not enc or enc == 0 or not info.encounterID or info.encounterID == enc) then
                 items[#items + 1] = {
@@ -116,6 +171,7 @@ local function ReadLoot(inst, enc, diff, classID, specID)
     RestoreState(saved)
 
     if not ok then return nil, err end
+    if foreign then return nil, "foreign" end
     return items, outOfDate
 end
 
@@ -143,12 +199,13 @@ Poll = function(key)
     if not items then
         -- The guide is open (or the read failed): wait without using up a try.
         entry.waits = (entry.waits or 0) + 1
+        if entry.probe then entry.probe.same = 0 end
         if entry.waits > 60 then
             entry.polling = false
             entry.gaveUp = GetTime()
             return
         end
-        C_Timer.After(GUIDE_WAIT, function() Poll(key) end)
+        C_Timer.After(outOfDate == "guide" and GUIDE_WAIT or POLL_INTERVAL * 2, function() Poll(key) end)
         return
     end
 
@@ -268,7 +325,7 @@ function Journal:ClearCache()
     lists = {}
     if ns.db then
         local _, build = GetBuildInfo()
-        ns.db.lootCache = { build = build, lists = {} }
+        ns.db.lootCache = { build = build, rev = ns.LOOT_CACHE_REV, lists = {} }
     end
     self.season = nil
     ns.Fire("LIST_READY")
@@ -291,29 +348,69 @@ local function SeasonDungeons()
     return dungeons
 end
 
+-- The guide lists a raid's bosses for the difficulty it is set to, and that is
+-- whatever was looked at last: a dungeon difficulty on a character that never
+-- opened the guide, which leaves bosses out. So the raid and a raid difficulty
+-- are selected first. Mythic comes first because it lists every boss.
+local RAID_DIFFS = { 16, 15, 14, 17 }
+
+local function SelectRaid(inst)
+    SelectInstance(inst)
+    if EJ_IsValidInstanceDifficulty and EJ_SetDifficulty then
+        for _, diff in ipairs(RAID_DIFFS) do
+            if EJ_IsValidInstanceDifficulty(diff) then
+                EJ_SetDifficulty(diff)
+                break
+            end
+        end
+    end
+end
+
 local function TierRaids(tier)
-    local raids = {}
     EJ_SelectTier(tier)
+    local found = {}
     for index = 1, 30 do
         local inst, name = EJ_GetInstanceByIndex(index, true)
         if not inst then break end
-        local raid = { inst = inst, name = name, bosses = {} }
+        found[#found + 1] = { inst = inst, name = name, bosses = {} }
+    end
+
+    local raids = {}
+    for _, raid in ipairs(found) do
+        tierOf[raid.inst] = tier
+        SelectRaid(raid.inst)
         for bossIndex = 1, 30 do
-            local bossName, _, enc = EJ_GetEncounterInfoByIndex(bossIndex, inst)
+            local bossName, _, enc, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(bossIndex, raid.inst)
             if not enc then break end
-            raid.bosses[#raid.bosses + 1] = { kind = "raid", inst = inst, enc = enc, name = bossName, instName = name }
+            raid.bosses[#raid.bosses + 1] = { kind = "raid", inst = raid.inst, enc = enc, name = bossName,
+                instName = raid.name, dungeonEnc = dungeonEncounterID }
         end
         if #raid.bosses > 0 then raids[#raids + 1] = raid end
     end
     return raids
 end
 
+local function SameRaids(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i].inst ~= b[i].inst or #a[i].bosses ~= #b[i].bosses then return false end
+        for j = 1, #a[i].bosses do
+            if a[i].bosses[j].enc ~= b[i].bosses[j].enc then return false end
+        end
+    end
+    return true
+end
+
+-- The raid list is read again until three reads in a row agree, because the
+-- first read after logging in can come back short.
+local SEASON_INTERVAL, SEASON_AGREE, SEASON_MAX_READS, SEASON_MAX_CHECKS = 1.5, 2, 10, 40
+
 -- Returns { dungeons = {...}, raids = { { name, bosses = {...} } } }.
--- complete is false while the raid list could not be read yet.
+-- complete is false while the raid list is not final yet.
 function Journal:GetSeason()
     local season = self.season
     if season and season.complete and #season.dungeons > 0 then return season end
-    season = season or { dungeons = {}, raids = {}, complete = false }
+    season = season or { dungeons = {}, raids = {}, complete = false, reads = 0, agree = 0, checks = 0 }
     self.season = season
 
     if #season.dungeons == 0 then
@@ -321,7 +418,9 @@ function Journal:GetSeason()
         if ok then season.dungeons = dungeons end
     end
 
-    if not season.complete and EJ_GetNumTiers and not GuideOpen() then
+    local now = GetTime()
+    if not season.complete and EJ_GetNumTiers and not GuideOpen()
+        and (not season.readAt or now - season.readAt >= 1) then
         local saved = SaveState()
         local ok, raids = pcall(function()
             -- The last tier is "Current Season"; fall back to the one before it.
@@ -332,11 +431,67 @@ function Journal:GetSeason()
         end)
         RestoreState(saved)
         if ok and raids then
-            season.raids = raids
-            season.complete = true
+            season.readAt = now
+            season.reads = season.reads + 1
+            local changed = false
+            if season.reads > 1 and SameRaids(season.raids, raids) then
+                season.agree = season.agree + 1 -- the rows already shown stay as they are
+            else
+                changed = season.reads > 1
+                season.agree = 0
+                season.raids = raids
+            end
+            season.complete = season.agree >= SEASON_AGREE or season.reads >= SEASON_MAX_READS
+            if changed then ns.Fire("LIST_READY") end
         end
     end
+
+    -- Check again shortly, also when nothing is asking (the window may be open).
+    if not season.complete and not season.timer and season.checks < SEASON_MAX_CHECKS then
+        season.timer = true
+        season.checks = season.checks + 1
+        C_Timer.After(SEASON_INTERVAL, function()
+            season.timer = nil
+            if Journal.season == season then Journal:GetSeason() end
+        end)
+    end
     return season
+end
+
+-- The journal encounter of a boss, from the encounter ID that ENCOUNTER_END
+-- reports. Looks in this season's raids first, then asks the guide.
+function Journal:EncounterFor(inst, dungeonEncounterID)
+    if not inst or inst == 0 or not dungeonEncounterID then return nil end
+    for _, raid in ipairs(self:GetSeason().raids) do
+        if raid.inst == inst then
+            for _, boss in ipairs(raid.bosses) do
+                if boss.dungeonEnc == dungeonEncounterID then return boss.enc end
+            end
+        end
+    end
+
+    local found
+    local function Scan()
+        for index = 1, 30 do
+            local _, _, enc, _, _, _, id = EJ_GetEncounterInfoByIndex(index, inst)
+            if not enc then break end
+            if id == dungeonEncounterID then
+                found = enc
+                break
+            end
+        end
+    end
+    if GuideOpen() then
+        pcall(Scan) -- leave the player's guide alone
+    else
+        local saved = SaveState()
+        pcall(function()
+            SelectRaid(inst)
+            Scan()
+        end)
+        RestoreState(saved)
+    end
+    return found
 end
 
 -- ── The Nebulous Voidcache tooltip ───────────────────────────────────────────

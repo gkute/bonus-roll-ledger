@@ -328,6 +328,18 @@ function Window:RefreshSources()
         for _, boss in ipairs(raid.bosses) do rows[#rows + 1] = boss end
     end
     self.seasonComplete = season.complete and #season.dungeons > 0
+    self.seasonRaids = season.raids
+    -- The rows are new tables when the season was read again: keep the selection.
+    local sel = self.sel
+    if sel then
+        self.sel = nil
+        for _, row in ipairs(rows) do
+            if not row.header and row.kind == sel.kind and row.inst == sel.inst and row.enc == sel.enc then
+                self.sel = row
+                break
+            end
+        end
+    end
     if not self.sel then
         for _, row in ipairs(rows) do
             if not row.header then
@@ -341,7 +353,8 @@ end
 
 function Window:RefreshLoot()
     self.dirty = false
-    if not self.seasonComplete then
+    -- Also after the season was read again ("Reload loot tables").
+    if not self.seasonComplete or ns.Journal:GetSeason().raids ~= self.seasonRaids then
         self:RefreshSources()
     else
         self.sourceList:Refresh()

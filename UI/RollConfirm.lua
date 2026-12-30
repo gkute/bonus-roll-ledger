@@ -20,6 +20,7 @@ local W = ns.W
 local C = W.C
 
 local UNLOCK_DELAY = 0.4 -- so a double click is not taken for the second press
+local SPEC_DELAY = 1     -- after the loot specialization changed under the summary
 local UNLOCK_TIME = 15   -- then the Roll button is guarded again
 local WIDTH, GAP = 300, 8
 
@@ -290,8 +291,36 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     if not pcall(Confirm.Sync, Confirm) then Confirm:Fail() end
 end)
 
--- A summary made for one loot specialization does not confirm another.
-ns.Listen("SPEC_CHANGED", function() Confirm:Lock() end)
+-- Fills the summary on screen again. With rearm the Roll button is guarded
+-- again for a moment, so the changed summary is seen before the next press.
+function Confirm:Update(rearm)
+    local box = self.box
+    if not (box and box:IsShown()) then
+        if rearm then self:Lock() end
+        return
+    end
+    local ok = pcall(function()
+        local button, _, src, prompt = Target()
+        if not button then
+            self:Lock()
+            return
+        end
+        self:Fill(src, prompt)
+        if rearm then
+            self.unlockedUntil = nil
+            self.unlockAt = GetTime() + SPEC_DELAY
+        end
+    end)
+    if not ok then self:Fail() end
+end
+
+-- A summary made for one loot specialization does not confirm another: it is
+-- written again for the new one, and the next press has to wait a moment.
+ns.Listen("SPEC_CHANGED", function() Confirm:Update(true) end)
+-- The list of the new loot specialization may arrive a moment later.
+for _, message in ipairs({ "LIST_READY", "LIST_UPDATED", "POOL_CHANGED" }) do
+    ns.Listen(message, function() Confirm:Update(false) end)
+end
 ns.Listen("PROMPT", function()
     Confirm.id = nil
     Confirm:Lock()

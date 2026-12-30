@@ -1,5 +1,17 @@
 # Bonus Roll Ledger
 
+## 1.0.1
+
+- Fixed raid bosses missing from the loot browser on a character that had not opened the Adventure Guide yet.
+- Fixed a Mythic+ dungeon showing the loot of a raid boss. Loot lists saved by 1.0.0 are read again once.
+- Tier tokens are now in the loot tables. The curio of the last boss, which a bonus roll does not give, is no longer listed.
+- Changing your loot specialization while the bonus roll window is up is handled better:
+  - The loot lists of all your specializations are read when the window appears, so the panel switches at once.
+  - An open confirmation summary is rewritten for the new loot specialization instead of closing.
+  - Once Roll is pressed, the panel stays on the loot specialization the roll was made with.
+  - The comparison with the game's list waits longer when the game still seems to show the previous specialization's list.
+- "Reload loot tables" now also reads the list of dungeons and raid bosses again.
+
 ## 1.0.0
 
 First release.

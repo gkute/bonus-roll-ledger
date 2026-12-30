@@ -16,6 +16,7 @@ ns.version = version
 
 -- Nebulous Voidcore. Only a fallback: the real currency comes from the prompt.
 ns.CURRENCY_FALLBACK = 3418
+ns.LOOT_CACHE_REV = 2 -- raise to throw away every saved loot list once
 
 -- Midnight can hand addons "secret" values inside instances. Comparing or
 -- indexing one raises an error, so anything read from an event is checked first.
@@ -304,10 +305,12 @@ ns.On("ADDON_LOADED", function(name)
     db.excluded = db.excluded or {} -- items marked "not in the bonus pool", account-wide
 
     -- Loot lists read from the Adventure Guide are kept between sessions and
-    -- thrown away whenever the game build changes.
+    -- thrown away whenever the game build changes, or when an addon version
+    -- may have saved wrong ones.
     local _, build = GetBuildInfo()
-    if type(db.lootCache) ~= "table" or db.lootCache.build ~= build then
-        db.lootCache = { build = build, lists = {} }
+    if type(db.lootCache) ~= "table" or db.lootCache.build ~= build
+        or db.lootCache.rev ~= ns.LOOT_CACHE_REV then
+        db.lootCache = { build = build, rev = ns.LOOT_CACHE_REV, lists = {} }
     end
     db.lootCache.lists = db.lootCache.lists or {}
     ns.db = db

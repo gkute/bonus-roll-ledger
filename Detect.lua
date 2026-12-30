@@ -26,12 +26,7 @@ end
 -- itself does not name one.
 local function LastKillJournalID(inst)
     if not lastKill or GetTime() - lastKill.t > 600 or not inst or inst == 0 then return nil end
-    for index = 1, 30 do
-        local _, _, enc, _, _, _, dungeonEncounterID = EJ_GetEncounterInfoByIndex(index, inst)
-        if not enc then break end
-        if dungeonEncounterID == lastKill.id then return enc end
-    end
-    return nil
+    return ns.Journal:EncounterFor(inst, lastKill.id)
 end
 
 function Detect:BuildSource(spellID, difficultyID, displayItemID, itemContext, keyLevel)
@@ -108,11 +103,39 @@ function Detect:ActivePrompt()
     return self.prompt
 end
 
+-- Called a few times per second: remembers which prompt is on screen, so a
+-- repeated announcement of it can be told from a new one.
+function Detect:Track()
+    local frame = BonusRollFrame
+    self.onScreen = frame and frame:IsShown() and Plain(frame.spellID) or nil
+end
+
+-- Reads the loot lists of every specialization of the class now, so the panel
+-- has them at once when the loot specialization is changed.
+local function Prefetch(src)
+    if src.kind == "other" then return end
+    local classID = ns.PlayerClass()
+    for _, spec in ipairs(ns.ClassSpecs(classID)) do
+        ns.Journal:GetList(src, classID, spec.id)
+    end
+end
+
 local function OnStartBonusRoll(spellID, _, _, currencyID, currencyCost, difficultyID, displayItemID,
         itemContext, treasureContextLevel)
     if not ns.db then return end
+    -- The game can announce the prompt that is already on screen again (the
+    -- bonus roll window ignores that too). What is known about it is kept: the
+    -- boss it was read for, and the loot specialization Roll was pressed with.
+    local old, shown = Detect.prompt, Plain(spellID)
+    if old and shown ~= nil and old.spellID == shown and Detect.onScreen == shown then
+        local cost = tonumber(Plain(currencyCost))
+        if cost and cost > 0 then old.cost = cost end
+        return
+    end
     Detect.prompt = NewPrompt(spellID, currencyID, currencyCost, difficultyID, displayItemID,
         itemContext, treasureContextLevel)
+    Detect.onScreen = shown
+    pcall(Prefetch, Detect.prompt.src)
     ns.Fire("PROMPT")
 end
 
@@ -131,6 +154,11 @@ ns.Listen("READY", Hook)
 ns.On("BONUS_ROLL_STARTED", function()
     local prompt = Detect:ActivePrompt()
     if prompt then prompt.pressSpec = ns.LootSpecID() end
+end)
+
+-- A roll that did not go through was not made with any loot specialization.
+ns.On("BONUS_ROLL_FAILED", function()
+    if Detect.prompt then Detect.prompt.pressSpec = nil end
 end)
 
 ns.On("BONUS_ROLL_RESULT", function(rewardType, link, _, specID, _, _, _, isSecondaryResult)

@@ -261,6 +261,76 @@ items = ns.Journal:GetList(ns.MakeSource({ kind = "raid", inst = 1001, enc = 200
 check("guide closed: list arrives", #items == 2, #items)
 check("guide selection restored", T.EJ.inst == 1001, tostring(T.EJ.inst))
 
+-- season list: a short first read is corrected, and the selection survives it
+T.ejShort = true
+W.frame:Hide(); W:Show("loot")
+ns.Journal:ClearCache()
+T.tick(0.2)
+check("short read: one boss shown for now", #W.sourceList.data == 4, #W.sourceList.data)
+check("short read: not final", not ns.Journal.season.complete)
+for _, entry in ipairs(W.sourceList.data) do
+    if entry.enc == 2001 then W.sel = entry end
+end
+T.ejShort = false
+T.tick(2)
+check("season read again: both bosses listed", #W.sourceList.data == 5, #W.sourceList.data)
+local selShown = false
+for _, entry in ipairs(W.sourceList.data) do
+    if entry == W.sel then selShown = true end
+end
+check("season read again: selection kept", selShown and W.sel.enc == 2001, tostring(W.sel and W.sel.enc))
+T.tick(6)
+check("season list final after agreeing reads", ns.Journal.season.complete and ns.Journal.season.reads <= 5,
+    tostring(ns.Journal.season.reads))
+local seasonReads = ns.Journal.season.reads
+T.tick(5)
+check("final season list is not read again", ns.Journal.season.reads == seasonReads)
+check("journal state restored after the season reads", ejState() == before, ejState())
+
+-- a dungeon read never returns the loot of a raid boss the guide is still on
+local function idList(list)
+    local out = {}
+    for i = 1, #list do out[i] = list[i].id end
+    return table.concat(out, ",")
+end
+local dungeonSrc = ns.MakeSource({ kind = "mplus", inst = 1100, diff = ns.MYTHIC_KEYSTONE, tier = "H" })
+W.frame:Hide()
+EJ_SelectInstance(1001); EJ_SelectEncounter(2001)
+EncounterJournal.instanceID, EncounterJournal.encounterID = 1001, 2001
+T.EJ.tier = 2; T.ejTiered = true
+ns.Journal:ClearCache()
+ns.Journal:GetList(dungeonSrc, 6, 250)
+T.tick(3)
+local dungeonItems, dungeonStable = ns.Journal:GetList(dungeonSrc, 6, 250)
+check("dungeon outside the guide's tier: its own loot", dungeonStable and idList(dungeonItems) == "4001,4002,4003,4004",
+    idList(dungeonItems))
+check("guide tier and boss put back", T.EJ.tier == 2 and T.EJ.inst == 1001 and T.EJ.enc == 2001,
+    T.EJ.tier .. " " .. tostring(T.EJ.inst) .. " " .. tostring(T.EJ.enc))
+T.ejTiered = false; T.ejStuck = true
+ns.Journal:ClearCache()
+ns.Journal:GetList(dungeonSrc, 6, 250)
+T.tick(5)
+dungeonItems, dungeonStable = ns.Journal:GetList(dungeonSrc, 6, 250)
+check("guide stuck on a raid boss: no raid loot shown for the dungeon", #dungeonItems == 0 and not dungeonStable,
+    idList(dungeonItems))
+check("guide stuck on a raid boss: nothing saved", ns.db.lootCache.lists["1100:0:23:6:250"] == nil)
+T.ejStuck = false
+T.tick(4)
+dungeonItems, dungeonStable = ns.Journal:GetList(dungeonSrc, 6, 250)
+check("guide free again: the dungeon list arrives", dungeonStable and idList(dungeonItems) == "4001,4002,4003,4004",
+    idList(dungeonItems))
+-- tier tokens are in the pool, the curio is not
+local tokenSrc = ns.MakeSource({ kind = "raid", inst = 1001, enc = 2002, diff = 15 })
+ns.Journal:GetPool(tokenSrc, 253, false, 3)
+T.tick(3)
+local tokenPool = ns.Journal:GetPool(tokenSrc, 253, false, 3)
+check("tier token in the pool, curio left out", idList(tokenPool) == "3103,3997", idList(tokenPool))
+check("saved lists carry the revision", ns.db.lootCache.rev == ns.LOOT_CACHE_REV and ns.LOOT_CACHE_REV == 2)
+T.EJ.tier = 3
+EncounterJournal.encounterID = nil
+W:Show("loot"); T.tick(0.3)
+
+
 -- reward level in tooltips (links as the game writes real bonus roll rewards)
 local R = ns.Reward
 local function src(diff, enc) return ns.MakeSource({ kind = "raid", inst = 1001, enc = enc or 2001, diff = diff }) end
@@ -413,7 +483,19 @@ T.click(RC.box.cancel); T.tick(0.2)
 check("cancel guards the button again", guard:IsShown() and not RC.box:IsShown())
 T.click(guard); T.tick(0.6)
 T.setLootSpec(251); T.tick(0.2)
-check("changing loot spec asks again", guard:IsShown() and not RC.box:IsShown())
+check("changing loot spec rewrites the open summary", RC.box:IsShown()
+    and RC.box.rows.spec.value:GetText():find(ns.SpecInfo(251), 1, true) ~= nil, RC.box.rows.spec.value:GetText())
+check("changing loot spec guards the button again for a moment", guard:IsShown() and not RC:Unlocked())
+T.tick(1.2)
+check("then the next press goes through", not guard:IsShown() and RC:Unlocked())
+-- the game announcing the prompt that is already up changes nothing
+local samePrompt = ns.Detect.prompt
+BonusRollFrame_StartBonusRoll(555, "Bonus roll", 180, 3418, 2, 15, 268459, 95, 0); T.tick(0.2)
+check("a repeated prompt keeps the prompt and the summary", ns.Detect.prompt == samePrompt and RC.box:IsShown() and RC:Unlocked())
+T.click(RC.box.cancel); T.tick(0.2)
+T.setLootSpec(250); T.tick(0.2)
+check("loot spec change with no summary open: still guarded", guard:IsShown() and not RC.box:IsShown())
+T.setLootSpec(251); T.tick(0.2)
 T.click(guard); T.tick(0.6)
 check("warns when the loot spec is not the played spec", RC.box.warning:IsShown())
 T.setLootSpec(0)
@@ -434,6 +516,37 @@ check("preview roll closes the summary", not RC.box:IsShown() and RC.guards[fake
 SlashCmdList.BONUSROLLLEDGER("test"); T.tick(0.3)
 check("guard leaves with the preview", not RC.guards[fake]:IsShown())
 ns.db.settings.confirmRoll = false
+
+-- loot spec changed while the roll is in flight: the panel stays on the roll's spec
+T.setLootSpec(250); T.tick(0.3)
+BonusRollFrame_StartBonusRoll(555, "Bonus roll", 180, 3418, 2, 15, 268459, 95, 0); T.tick(0.5)
+T.fire("BONUS_ROLL_STARTED"); BonusRollFrame.state = "rolling"; T.tick(0.2)
+local listBefore = ids(P.frame.list.data)
+T.setLootSpec(251); T.tick(0.5)
+check("panel stays on the spec the roll was pressed with", P:Spec() == 250 and ids(P.frame.list.data) == listBefore,
+    ids(P.frame.list.data))
+BonusRollFrame_StartBonusRoll(555, "Bonus roll", 180, 3418, 2, 15, 268459, 95, 0)
+check("a repeated prompt during the roll keeps the pressed spec", ns.Detect.prompt.pressSpec == 250)
+T.fire("BONUS_ROLL_FAILED")
+check("a failed roll forgets the pressed spec", ns.Detect.prompt.pressSpec == nil)
+BonusRollFrame.state = "finishing"; BonusRollFrame.__shown = false; T.tick(0.5)
+
+-- the game's list after a loot spec change: the same list as the previous spec
+-- had is only trusted after a longer wait, a different one at once
+T.setLootSpec(250); T.tick(0.3)
+ns.Check:Suppress("R:2001:15"); T.tick(31)
+T.voidcache = function() return { 3002, 3003 } end -- fits Blood and Frost alike
+BonusRollFrame_StartBonusRoll(555, "Bonus roll", 180, 3418, 2, 15, 268459, 95, 0); T.tick(6)
+check("game list read for the first spec", ns.Check:Get("R:2001:15", 250) ~= nil)
+T.setLootSpec(251); T.tick(4)
+check("same list as the previous spec: not trusted yet", ns.Check:Get("R:2001:15", 251) == nil)
+T.tick(5)
+check("same list as the previous spec: trusted after the wait", ns.Check:Get("R:2001:15", 251) ~= nil)
+T.voidcache = function(_, spec) return spec == 252 and { 3002, 3003, 3004 } or { 3002, 3003 } end
+T.setLootSpec(252); T.tick(4)
+check("a list that differs is trusted at once", ns.Check:Get("R:2001:15", 252) ~= nil)
+BonusRollFrame.__shown = false; T.tick(0.5)
+T.setLootSpec(0); T.tick(0.3)
 
 -- the window and the loot specialization
 do

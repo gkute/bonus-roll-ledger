@@ -126,10 +126,11 @@ function GetDifficultyInfo(d) return ({ [14] = "Normal", [15] = "Heroic", [16] =
 -- loot[sourceKey][specID] = { itemIDs }; sourceKey = encounter id for raids, instance id for dungeons
 local LOOT = {
     [2001] = { [250] = { 3001, 3002, 3003 }, [251] = { 3002, 3003, 3004 }, [252] = { 3002, 3003, 3004 }, [104] = { 3001, 3004 }, [0] = { 3001, 3002, 3003, 3004, 3999 } },
-    [2002] = { [250] = { 3101, 3102 }, [251] = { 3102, 3103 }, [252] = { 3103 }, [0] = { 3101, 3102, 3103 } },
+    [2002] = { [253] = { 3103, 3997, 3996 }, [250] = { 3101, 3102 }, [251] = { 3102, 3103 }, [252] = { 3103 }, [0] = { 3101, 3102, 3103 } },
     [1100] = { [250] = { 4001, 4002, 4003, 4004 }, [251] = { 4003, 4004, 4005 }, [252] = { 4005 }, [0] = { 4001, 4002, 4003, 4004, 4005 } },
 }
-local EJ = { tier = 3, inst = nil, enc = nil, diff = 14, classID = 0, specID = 0, slot = 0 }
+-- Like a character that never opened the guide: a dungeon difficulty, no instance.
+local EJ = { tier = 3, inst = nil, enc = nil, diff = 1, classID = 0, specID = 0, slot = 0 }
 T.EJ = EJ
 T.ejReads = 0
 function EJ_GetNumTiers() return 3 end
@@ -140,7 +141,12 @@ function EJ_SetDifficulty(d) EJ.diff = d end
 function EJ_IsValidInstanceDifficulty(d) if EJ.inst == 1100 then return d == 23 or d == 8 end return d >= 14 and d <= 17 end
 function EJ_GetLootFilter() return EJ.classID, EJ.specID end
 function EJ_SetLootFilter(c, s) EJ.classID, EJ.specID = c, s end
-function EJ_SelectInstance(i) EJ.inst = i; EJ.enc = nil end
+-- Two ways a selection can fail to take, leaving the old one (boss included):
+-- the dungeon is only selectable from tier 3, or nothing is selectable at all.
+function EJ_SelectInstance(i)
+    if T.ejStuck or (i == 1100 and T.ejTiered and EJ.tier ~= 3) then return end
+    EJ.inst = i; EJ.enc = nil
+end
 function EJ_SelectEncounter(e) EJ.enc = e end
 function EJ_IsLootListOutOfDate() return false end
 local function currentLoot()
@@ -154,11 +160,21 @@ function EJ_GetInstanceByIndex(i, isRaid) if EJ.tier == 3 and isRaid and i == 1 
 function EJ_GetEncounterInfoByIndex(i, inst)
     if inst == 1001 then
         if i == 1 then return "Boss One", "", 2001, 0, "", 1001, 9101, 8001 end
-        if i == 2 then return "Boss Two", "", 2002, 0, "", 1001, 9102, 8001 end
+        -- Like the game: the full boss list needs the raid selected with a raid difficulty.
+        local full = not T.ejShort and EJ.inst == 1001 and EJ.diff >= 14 and EJ.diff <= 17
+        if i == 2 and full then return "Boss Two", "", 2002, 0, "", 1001, 9102, 8001 end
     end
 end
-function EJ_GetEncounterInfo(e) if e == 2001 then return "Boss One" elseif e == 2002 then return "Boss Two" end end
-function EJ_GetInstanceInfo(i) if i == 1001 then return "Test Raid" elseif i == 1100 then return "Test Dungeon" end end
+function EJ_GetEncounterInfo(e)
+    if e == 2001 then return "Boss One", "", 2001, 0, "", 1001, 9101, 8001 end
+    if e == 2002 then return "Boss Two", "", 2002, 0, "", 1001, 9102, 8001 end
+    if e == 2100 then return "Dungeon Boss", "", 2100, 0, "", 1100, 9200, 9001 end
+end
+function EJ_GetInstanceInfo(i)
+    i = i or EJ.inst
+    if i == 1001 then return "Test Raid", "", 0, 0, 0, 0, 0, "", true, 8001 end
+    if i == 1100 then return "Test Dungeon", "", 0, 0, 0, 0, 0, "", true, 9001 end
+end
 C_EncounterJournal = {
     GetSlotFilter = function() return EJ.slot end,
     SetSlotFilter = function(s) EJ.slot = s end,
@@ -166,7 +182,7 @@ C_EncounterJournal = {
     GetLootInfoByIndex = function(i)
         local id = currentLoot()[i]
         if not id then return nil end
-        return { itemID = id, encounterID = EJ.enc, name = "Item " .. id, icon = 134400, slot = "Head", filterType = id % 5,
+        return { itemID = id, encounterID = EJ.enc or (EJ.inst == 1100 and 2100 or 2001), name = "Item " .. id, icon = 134400, slot = "Head", filterType = id % 5,
             link = "|cffa335ee|Hitem:" .. id .. "::::::::80:::::|h[Item " .. id .. "]|h|r" }
     end,
     GetInstanceForGameMap = function(mapID) if mapID == 9001 then return 1100 elseif mapID == 8001 then return 1001 end return 0 end,
@@ -182,6 +198,8 @@ UnitLevel = function() return 90 end
 C_Item = {
     GetItemInfoInstant = function(id)
         if id == 3999 then return id, "Misc", "Mount", "", 134400, 15, 5 end
+        if id == 3997 then return id, "Misc", "Junk", "", 134400, 15, 0 end            -- a tier token
+        if id == 3996 then return id, "Reagent", "Context Token", "", 134400, 5, 2 end -- the curio
         if id == 3998 then return id, "Armor", "Miscellaneous", "INVTYPE_FINGER", 134400, 4, 0 end
         return id, "Armor", "Plate", "INVTYPE_HEAD", 134400, 4, 4
     end,
@@ -219,6 +237,7 @@ BonusRollFrame.PromptFrame = { EncounterJournalLinkButton = {}, RollButton = new
 BonusRollFrame.CurrentCountFrame = {}
 function BonusRollFrame_StartBonusRoll(spellID, text, duration, currencyID, currencyCost, difficultyID, displayItemID, itemContext, treasureContextLevel)
     local f = BonusRollFrame
+    if f.__shown and f.spellID == spellID then return end -- like the game: already on screen
     f.state, f.spellID, f.difficultyID = "prompt", spellID, difficultyID
     f.CurrentCountFrame.currencyID = currencyID
     local b = f.PromptFrame.EncounterJournalLinkButton

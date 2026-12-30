@@ -96,7 +96,7 @@ function Panel:Build()
     frame.note:SetPoint("BOTTOMRIGHT", -96, 10)
 
     frame.apply = W.Button(frame, L["Use game list"], 84, 20, function()
-        if self.src then ns.Check:Apply(self.src, ns.LootSpecID()) end
+        if self.src then ns.Check:Apply(self.src, self:Spec()) end
     end)
     frame.apply:SetPoint("BOTTOMRIGHT", -8, 5)
     frame.apply.tipTitle = L["Use game list"]
@@ -107,12 +107,26 @@ function Panel:Build()
     return frame
 end
 
+-- The loot specialization the panel is about: the current one, or, once Roll
+-- has been pressed, the one the roll was made with (changing the loot
+-- specialization during the roll does not change the roll).
+function Panel:Spec()
+    if not self.preview then
+        local prompt, roll = ns.Detect.prompt, BonusRollFrame
+        if prompt and prompt.pressSpec and prompt.src == self.src
+            and roll and (roll.state == "rolling" or roll.state == "slowing") then
+            return prompt.pressSpec
+        end
+    end
+    return ns.LootSpecID()
+end
+
 function Panel:Refresh()
     local frame, src = self.frame, self.src
     if not frame or not src then return end
     self.dirty = false
 
-    local spec = ns.LootSpecID()
+    local spec = self:Spec()
     local specName = ns.SpecInfo(spec) or "?"
     local title, sub = ns.DescribeSource(src)
     frame.title:SetText(title)
@@ -203,6 +217,7 @@ end
 
 -- Called a few times per second: decides whether the panel belongs on screen.
 function Panel:Sync()
+    ns.Detect:Track()
     if not ns.db or not ns.char then return end
     local anchor, src
     if self.preview then

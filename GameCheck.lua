@@ -9,7 +9,10 @@ local _, ns = ...
 -- specialization, so a read only counts when:
 --   * two reads in a row give the same answer,
 --   * the loot specialization did not change in the last moments,
---   * it names no item that this specialization cannot loot at all.
+--   * it names no item that this specialization cannot loot at all,
+--   * it is not word for word the list another loot specialization just had,
+--     unless it still is after a longer wait (two specializations that share
+--     their loot give the previous list nothing to be caught by).
 
 local Check = {}
 ns.Check = Check
@@ -19,13 +22,21 @@ local L = ns.L
 local results = {}  -- [poolKey][specID] = { available = { [itemID] = true }, t = GetTime() }
 local suppress = {} -- [poolKey] = GetTime() until which the tooltip is not trusted
 local running = {}
+local reads = {}    -- [poolKey][specID] = the tooltip lines last read with that loot specialization
 
-local SPEC_SETTLE, STEP, MAX_STEPS, MAX_AGE = 1.5, 0.7, 25, 600
+local SPEC_SETTLE, SPEC_SETTLE_SAME, STEP, MAX_STEPS, MAX_AGE = 1.5, 6, 0.7, 25, 600
+
+local function SameSet(a, b)
+    for id in pairs(a) do if not b[id] then return false end end
+    for id in pairs(b) do if not a[id] then return false end end
+    return true
+end
 
 -- Right after a roll the tooltip still shows the old list.
 function Check:Suppress(poolKey)
     suppress[poolKey] = GetTime() + 30
     results[poolKey] = nil
+    reads[poolKey] = nil
 end
 
 function Check:Get(poolKey, specID)
@@ -84,13 +95,16 @@ local function Evaluate(src, specID)
     if unnamed > 0 then return nil, "names" end
     if matched == 0 then return nil, "nomatch" end
     if foreign > 0 then return nil, "stale" end
-    return available
-end
 
-local function SameSet(a, b)
-    for id in pairs(a) do if not b[id] then return false end end
-    for id in pairs(b) do if not a[id] then return false end end
-    return true
+    -- The same lines as another loot specialization had: maybe still its list.
+    local seen = reads[src.key] or {}
+    reads[src.key] = seen
+    local lookalike = false
+    for other, otherLines in pairs(seen) do
+        if other ~= specID and SameSet(otherLines, lines) then lookalike = true end
+    end
+    seen[specID] = lines
+    return available, nil, lookalike
 end
 
 -- Starts reading the game's list for a source and loot specialization. Only the
@@ -112,7 +126,10 @@ function Check:Request(src, specID)
         end
         local now = GetTime()
         if now >= (suppress[src.key] or 0) and now - ns.lastSpecChange >= SPEC_SETTLE then
-            local available = Evaluate(src, specID)
+            local available, _, lookalike = Evaluate(src, specID)
+            if available and lookalike and now - ns.lastSpecChange < SPEC_SETTLE_SAME then
+                available = nil -- wait: it may still be the previous specialization's list
+            end
             if available and last and SameSet(last, available) then
                 running[id] = nil
                 results[src.key] = results[src.key] or {}
